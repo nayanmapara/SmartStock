@@ -1,0 +1,18 @@
+# ---- Python / Flask API ----
+api/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---- Secrets: never commit real keys ----
+# Copy api/.env.example to api/.env and put your own key there.
+.env
+.env.*
+!.env.example
+
+# ---- OS / editors ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
