@@ -20,6 +20,9 @@ function SortHeader({ field, label, className, sort, onSort }) {
   );
 }
 
+// Unique per business (BRU-08). Letters, digits and dashes, e.g. BEV-010.
+const SKU_PATTERN = /^(?=.{1,20}$)[A-Z0-9]+(-[A-Z0-9]+)*$/;
+
 const EMPTY = { sku: '', name: '', category: CATEGORIES[0], stock: 0, reorderAt: 0, supplierId: SUPPLIERS[0].id, price: 0, cost: 0 };
 
 export default function ProductsPage() {
@@ -51,14 +54,23 @@ export default function ProductsPage() {
 
   function addProduct(e) {
     e.preventDefault();
-    if (!form.sku.trim() || !form.name.trim()) return setError('SKU and product name are required.');
-    if (products.some((p) => p.sku.toLowerCase() === form.sku.trim().toLowerCase())) {
-      return setError(`A product with SKU ${form.sku.trim()} already exists.`);
+    const sku = form.sku.trim().toUpperCase();
+    const name = form.name.trim();
+    if (!sku || !name) return setError('SKU and product name are required.');
+    if (!SKU_PATTERN.test(sku)) {
+      return setError('SKU can only use letters, numbers and dashes (max 20 characters), e.g. BEV-010.');
+    }
+    if (products.some((p) => p.sku.toLowerCase() === sku.toLowerCase())) {
+      return setError(`A product with SKU ${sku} already exists.`);
+    }
+    const sameName = products.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (sameName) {
+      return setError(`${sameName.name} (${sameName.sku}) already exists. Use a different name or adjust that product.`);
     }
     if ([form.stock, form.reorderAt, form.price, form.cost].some((n) => n < 0)) {
       return setError('Numbers cannot be negative.');
     }
-    setProducts((list) => [{ ...form, sku: form.sku.trim().toUpperCase(), name: form.name.trim(), dailyDemand: 0 }, ...list]);
+    setProducts((list) => [{ ...form, sku, name, dailyDemand: 0 }, ...list]);
     setForm(EMPTY);
     setError('');
     setShowForm(false);
@@ -78,7 +90,7 @@ export default function ProductsPage() {
         <form className="card" onSubmit={addProduct} style={{ marginBottom: 16 }}>
           <h2>New product</h2>
           <div className="form-grid" style={{ marginTop: 12 }}>
-            <label>SKU<input value={form.sku} onChange={(e) => update('sku', e.target.value)} placeholder="e.g. BEV-010" /></label>
+            <label>SKU<input value={form.sku} maxLength={20} onChange={(e) => update('sku', e.target.value.toUpperCase())} placeholder="e.g. BEV-010" /></label>
             <label>Product name<input value={form.name} onChange={(e) => update('name', e.target.value)} /></label>
             <label>
               Category
