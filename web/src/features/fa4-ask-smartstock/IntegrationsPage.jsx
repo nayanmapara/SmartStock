@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PageHeader from '../../components/PageHeader.jsx';
+import { checkAssistant, getAssistantStatus } from './api.js';
 
 const HISTORY = [
   { at: 'Today, 9:15 AM', imported: 23, ok: true },
@@ -53,19 +54,7 @@ export default function IntegrationsPage() {
             </>
           )}
         </div>
-        <div className="card">
-          <div className="spread">
-            <div className="row">
-              <span className="logo-tile ai">AI</span>
-              <div>
-                <h2>Ask SmartStock assistant</h2>
-                <span className="muted small">Read-only. Answers only from your store data.</span>
-              </div>
-            </div>
-            <span className="status ok">Active</span>
-          </div>
-          <p className="muted">Questions are answered from your own sales and stock. Figures in answers are checked against the data before they are shown.</p>
-        </div>
+        <AssistantCard />
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
@@ -88,5 +77,61 @@ export default function IntegrationsPage() {
         </div>
       </div>
     </>
+  );
+}
+
+function AssistantCard() {
+  const [status, setStatus] = useState(null);
+  const [check, setCheck] = useState(null);
+  const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    getAssistantStatus().then(setStatus);
+  }, []);
+
+  async function test() {
+    setTesting(true);
+    setCheck(await checkAssistant());
+    setTesting(false);
+  }
+
+  const label = !status ? 'Checking...'
+    : !status.reachable ? 'API not running'
+    : status.mode === 'gemini' ? 'Gemini active' : 'Built-in answers';
+  const tone = !status ? 'info' : status.reachable && status.mode === 'gemini' ? 'ok' : 'warn';
+
+  return (
+    <div className="card">
+      <div className="spread">
+        <div className="row">
+          <span className="logo-tile ai">AI</span>
+          <div>
+            <h2>Ask SmartStock assistant</h2>
+            <span className="muted small">Read-only. Answers only from your store data.</span>
+          </div>
+        </div>
+        <span className={`status ${tone}`}>{label}</span>
+      </div>
+      <p className="muted">
+        Questions are answered from your own sales and stock. Figures in answers are checked against the data before
+        they are shown.
+      </p>
+      {status?.reachable && (
+        <p className="small">
+          Provider: <strong>{status.provider === 'gemini' ? 'Google Gemini' : 'None (keyword answers)'}</strong>
+          {status.model && <> &middot; Model: <strong>{status.model}</strong> &middot; API: {status.apiStyle}</>}
+        </p>
+      )}
+      {status && !status.reachable && (
+        <p className="notice warn">Start the API with <code>scripts/dev</code> (see README) to use Gemini.</p>
+      )}
+      {status?.problems?.map((p) => <p key={p} className="notice warn small">{p}</p>)}
+      <div className="row" style={{ marginTop: 10 }}>
+        <button onClick={test} disabled={testing || !status?.reachable}>
+          {testing ? 'Testing...' : 'Test Gemini connection'}
+        </button>
+        {check && <span className={check.ok ? 'status ok' : 'status danger'}>{check.ok ? 'Connected' : check.message}</span>}
+      </div>
+    </div>
   );
 }
